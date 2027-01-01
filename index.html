@@ -519,7 +519,9 @@ function boxLayout(){
  const margin=1.5*(q3-q1),eps=Number.EPSILON*Math.max(1,q3)*12
  const inside=v=>v>=q1-margin-eps&&v<=q3+margin+eps
  const regular=values.filter(inside)
- t.q=[regular[0],q1,q2,q3,regular[regular.length-1]]
+ // Con cuartiles interpolados, el primer/último valor no atípico puede caer
+ // dentro de la caja. En ese caso el bigote se colapsa en el borde correspondiente.
+ t.q=[Math.min(q1,regular[0]??q1),q1,q2,q3,Math.max(q3,regular[regular.length-1]??q3)]
  for(const pt of t.points)pt.outlier=!inside(pt.p[1])
  }
  top+=t.height
@@ -648,7 +650,7 @@ function results(){
  return `<section><div class="pager"><h2>Balance por equipo</h2><p>ELO medio del evento · <b>${entries.length?fmt(avg):'—'}</b>　·　${entries.length} jugadores asignados</p></div>
  ${balanceView(entries.length)}
  ${table(['Equipo','Jugadores','ELO medio','Top Frags · P75','Mid Frags · P50','Bottom Frags · P25','Desv. estándar','Δ vs. evento'],stats.map(x=>x.row))}
- <div class="pager"><small>Los percentiles se calculan sobre el ELO de cada equipo. Los bigotes llegan a los ELO observados más extremos entre Q1 − 1,5 × RIC y Q3 + 1,5 × RIC, donde RIC = Q3 − Q1. La desviación estándar es poblacional. Δ compara la media del equipo con la de todos los jugadores asignados.</small></div></section>
+ <div class="pager"><small>Los percentiles se calculan sobre el ELO de cada equipo. Los límites de atípicos son Q1 − 1,5 × RIC y Q3 + 1,5 × RIC, donde RIC = Q3 − Q1. Los bigotes alcanzan el ELO observado más extremo dentro del límite, o se quedan en el borde del cuartil si ese ELO está dentro de la caja. La desviación estándar es poblacional. Δ compara la media del equipo con la de todos los jugadores asignados.</small></div></section>
  <section><div class="pager"><h2>Predicción individual</h2><p>Orden por ELO individual. Todavía no se tienen en cuenta los efectos del balanceo de equipos sobre el ELO individual.</p></div>
  ${table(['Pos. estimada','Jugador','Equipo','ELO'],entries.map(({p,i},j)=>{
  if(!j||p[1]!==entries[j-1].p[1])current=j+1
