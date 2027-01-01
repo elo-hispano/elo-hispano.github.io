@@ -491,7 +491,7 @@ function teamCard(i){
 // Misma escala, cuartiles y coordenadas para la vista y la descarga.
 function balanceView(count){
  return count?`<div class="flex pager"><h2>Distribución del ELO</h2><button class="primary" onclick="downloadBalance(this)">Descargar gráfico ↓</button></div>
- <div class="scroll"><div id="boxplot"><canvas aria-label="Diagramas por equipo del ELO con cuartiles, bigotes de Tukey y valores atípicos"></canvas></div></div>
+ <div class="scroll"><div id="boxplot"><canvas aria-label="Diagramas por equipo del ELO con cuartiles, bigotes de mínimo a máximo y atípicos según Tukey"></canvas></div></div>
  <small id="boxInfo" class="pager" role="status">Toca una cabeza para ver su ELO. El borde rosa indica un valor atípico.</small>`:''
 }
 function boxLayout(){
@@ -518,10 +518,8 @@ function boxLayout(){
  const [q1,q2,q3]=[.25,.5,.75].map(k=>percentile(values,k))
  const margin=1.5*(q3-q1),eps=Number.EPSILON*Math.max(1,q3)*12
  const inside=v=>v>=q1-margin-eps&&v<=q3+margin+eps
- const regular=values.filter(inside)
- // Con cuartiles interpolados, el primer/último valor no atípico puede caer
- // dentro de la caja. En ese caso el bigote se colapsa en el borde correspondiente.
- t.q=[Math.min(q1,regular[0]??q1),q1,q2,q3,Math.max(q3,regular[regular.length-1]??q3)]
+ // El rango incluye a todos los jugadores. Tukey solo identifica atípicos.
+ t.q=[values[0],q1,q2,q3,values[values.length-1]]
  for(const pt of t.points)pt.outlier=!inside(pt.p[1])
  }
  top+=t.height
@@ -547,12 +545,12 @@ function paintBox(c,layout,title=null){
  text('ELO Hispano',1090,48,19,'#c49eff',700,'right')
  line(20,83,1100,83,'#3e3752');g.translate(0,pad)
  }
- text('Bigotes: regla de 1,5 × RIC',22,31)
+ text('Bigotes: mínimo y máximo',22,31)
  rect(219,17,50,17,'#664591',3);line(244,14,244,37,'#f2eaff',3)
  text('Q1 · Bottom Frags (P25)',283,31);text('Q2 · Mid Frags (P50)',477,31);text('Q3 · Top Frags (P75)',649,31)
  const accent='#ff98ac'
- function ring(x,y){g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle='#12121e';g.fill();g.lineWidth=2;g.strokeStyle=accent;g.stroke()}
- ring(833,26);text('Atípico',847,31,14,accent,600)
+ 
+ rect(811,19,14,14,accent,3);rect(813,21,10,10,'#12121e',2);text('Atípico (1,5 × RIC)',834,31,14,accent,600)
  if(teams.some(t=>t.points.some(pt=>pt.p[2]!==null)))text('* ELO estimado',1090,31,14,'#ffda83',600,'right')
  text('EQUIPO',22,74,13,'#aba7c2',700)
  for(const [i,t] of teams.entries()){
@@ -576,7 +574,7 @@ function paintBox(c,layout,title=null){
  if(pt.outlier){
  rect(pt.x-17,pt.y-17,34,34,accent,4)
  rect(pt.x-15,pt.y-15,30,30,'#12121e',3)
- line(pt.x,pt.y+17,pt.x,y-5,accent+'80',1.2)
+ line(pt.x,pt.y+17,pt.x,y-9,accent+'80',1.2)
  }else line(pt.x,pt.y+15,pt.x,y-12,stroke+'7a',1.3)
  }
  line(a,y,b,y,stroke,2);line(d,y,e,y,stroke,2)
@@ -584,7 +582,7 @@ function paintBox(c,layout,title=null){
  rect(b,y-11,d-b,22,stroke+'50')
  g.strokeStyle=stroke;g.lineWidth=2;g.strokeRect(b,y-11,d-b,22)
  line(m,y-14,m,y+14,'#0f0e1a',5);line(m,y-14,m,y+14,'#ffffff',3)
- for(const pt of t.points)if(pt.outlier)ring(pt.x,y)
+ 
  }
  return g
 }
@@ -650,7 +648,7 @@ function results(){
  return `<section><div class="pager"><h2>Balance por equipo</h2><p>ELO medio del evento · <b>${entries.length?fmt(avg):'—'}</b>　·　${entries.length} jugadores asignados</p></div>
  ${balanceView(entries.length)}
  ${table(['Equipo','Jugadores','ELO medio','Top Frags · P75','Mid Frags · P50','Bottom Frags · P25','Desv. estándar','Δ vs. evento'],stats.map(x=>x.row))}
- <div class="pager"><small>Los percentiles se calculan sobre el ELO de cada equipo. Los límites de atípicos son Q1 − 1,5 × RIC y Q3 + 1,5 × RIC, donde RIC = Q3 − Q1. Los bigotes alcanzan el ELO observado más extremo dentro del límite, o se quedan en el borde del cuartil si ese ELO está dentro de la caja. La desviación estándar es poblacional. Δ compara la media del equipo con la de todos los jugadores asignados.</small></div></section>
+ <div class="pager"><small>Los percentiles se calculan sobre el ELO de cada equipo. Los límites de atípicos son Q1 − 1,5 × RIC y Q3 + 1,5 × RIC, donde RIC = Q3 − Q1. Los bigotes van del ELO mínimo al máximo del equipo, incluidos los valores atípicos. La desviación estándar es poblacional. Δ compara la media del equipo con la de todos los jugadores asignados.</small></div></section>
  <section><div class="pager"><h2>Predicción individual</h2><p>Orden por ELO individual. Todavía no se tienen en cuenta los efectos del balanceo de equipos sobre el ELO individual.</p></div>
  ${table(['Pos. estimada','Jugador','Equipo','ELO'],entries.map(({p,i},j)=>{
  if(!j||p[1]!==entries[j-1].p[1])current=j+1
